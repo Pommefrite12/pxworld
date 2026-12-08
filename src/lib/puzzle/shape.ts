@@ -1,13 +1,11 @@
-import { hash2 } from "./hash";
-
 /**
  * The shape of a piece: a square with, on each side, either a flat edge (the border of the puzzle), a TAB (a knob that sticks out) or a BLANK (the same
  * knob, hollowed). Both pieces on either side of an edge share ONE curve, so they interlock exactly. The curve is a classic jigsaw knob (neck + round
  * head) made of three cubic Bézier segments; each edge has its own small offsets, drawn from a hash of its place, so no two edges look alike.
  *
  * A piece's shape travels as a 24-character code: four edges (top, right, bottom, left) of six hex digits each — a side/flat flag, then five offsets
- * quantised to 4 bits. The browser never learns where a piece belongs: it receives the code, which only says what the piece looks like.
- * Pure and dependency-free: the browser draws with it, the server cuts the sprites with it, the tests check it.
+ * quantised to 4 bits. The codes are made on the server (shape-code.ts) from a keyed digest, so the browser cannot work out where a piece belongs from
+ * its shape; it only draws what it receives. Pure and dependency-free: the browser draws with this file, the tests check it.
  */
 export const TAB = 0.1;       // knob size, as a fraction of the side (the head reaches ≈ 0.25 out of the square)
 export const JITTER = 0.045;  // how much an edge may move its knob around
@@ -17,25 +15,14 @@ export type EdgeKind = "H" | "V";
 /** An edge as it is shared: `s` = +1 the knob is on the first piece (it sticks out towards the second), −1 it is on the second, 0 = flat. */
 export interface Edge { s: -1 | 0 | 1; a: number; b: number; c: number; d: number; e: number }
 
-const q = (v: number): number => Math.max(0, Math.min(15, Math.round(((v / JITTER) + 1) / 2 * 15)));
 const dq = (k: number): number => ((k / 15) * 2 - 1) * JITTER;
 
-/** The code of the edge between (c, r) and its right neighbour (`V`) or the one below (`H`); `exists = false` for the border of the puzzle. */
-export function edgeCode(kind: EdgeKind, c: number, r: number, exists = true): string {
-  if (!exists) return "0" + "88888";
-  const k = kind === "V" ? 11 : 23, u = (n: number) => q((hash2(c, r, k + n) - 0.5) * 2 * JITTER);
-  return (hash2(c, r, k) > 0.5 ? "1" : "2") + [1, 2, 3, 4, 5].map((n) => u(n).toString(16)).join("");
-}
 export function parseEdge(code: string): Edge {
   const s = code[0] === "1" ? 1 : code[0] === "2" ? -1 : 0;
   const p = [1, 2, 3, 4, 5].map((i) => dq(parseInt(code[i]!, 16)));
   return { s, a: p[0]!, b: p[1]!, c: p[2]!, d: p[3]!, e: p[4]! };
 }
 
-/** The 24-character shape code of the piece whose home is column `c`, row `r` of a `pw × ph` grid. */
-export function shapeOf(c: number, r: number, pw: number, ph: number): string {
-  return edgeCode("H", c, r - 1, r > 0) + edgeCode("V", c, r, c < pw - 1) + edgeCode("H", c, r, r < ph - 1) + edgeCode("V", c - 1, r, c > 0);
-}
 export const SHAPE_RE = /^([012][0-9a-f]{5}){4}$/;
 export function parseShape(code: string): [Edge, Edge, Edge, Edge] {
   if (!SHAPE_RE.test(code)) throw new RangeError("bad shape code");

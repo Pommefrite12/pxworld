@@ -26,8 +26,8 @@ create table public.puzzle_settings (
   id                 smallint primary key default 1 check (id = 1),
   -- the secret that the two permutations come from: never sent to a browser, never changed once a chunk exists
   seed               text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
-  pw                 integer not null default 100 check (pw between 2 and 100000),
-  ph                 integer not null default 76  check (ph between 2 and 100000),
+  pw                 integer not null default 99  check (pw between 2 and 100000),
+  ph                 integer not null default 92  check (ph between 2 and 100000),
   -- side of a piece's square, in pixels of the picture
   n                  integer not null default 16 check (n between 4 and 64),
   -- side of a chunk, in slots

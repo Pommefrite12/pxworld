@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { OVERHANG, SHAPE_RE, outline, parseShape, shapeOf, sidePoints, svgPath } from "@/lib/puzzle/shape";
+import { OVERHANG, SHAPE_RE, outline, parseShape, sidePoints, svgPath } from "@/lib/puzzle/shape";
+import { shapeOf as keyedShapeOf } from "@/lib/puzzle/shape-code";
 
 const PW = 7, PH = 5;
+const shapeOf = (c: number, r: number, pw: number, ph: number, key = "a-secret") => keyedShapeOf(key, c, r, pw, ph);
 
 describe("the shape of a puzzle piece", () => {
   it("is a 24-character code, the same every time", () => {
@@ -9,6 +11,16 @@ describe("the shape of a puzzle piece", () => {
     expect(a).toMatch(SHAPE_RE);
     expect(shapeOf(3, 2, PW, PH)).toBe(a);
     expect(shapeOf(4, 2, PW, PH)).not.toBe(a);
+  });
+
+  it("depends on the secret: without the key the shape of a place cannot be worked out, so a shape does not say where its piece belongs", () => {
+    let same = 0;
+    for (let r = 0; r < 20; r++) for (let c = 0; c < 20; c++) if (shapeOf(c, r, 21, 21, "one") === shapeOf(c, r, 21, 21, "two")) same++;
+    expect(same).toBeLessThan(3);
+    // and inside one puzzle, almost every piece has a shape of its own (21 bits per edge)
+    const all = new Set<string>();
+    for (let r = 0; r < 40; r++) for (let c = 0; c < 40; c++) all.add(shapeOf(c, r, 41, 41));
+    expect(all.size).toBe(1600);
   });
 
   it("is flat on the border of the puzzle, and nowhere else", () => {

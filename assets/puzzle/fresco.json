@@ -1,0 +1,16 @@
+{
+  "pw": 99,
+  "ph": 92,
+  "n": 16,
+  "width": 1584,
+  "height": 1472,
+  "k": 2.8,
+  "window": {
+    "lon0": -12,
+    "lon1": 27.9168,
+    "lat0": 34.2644,
+    "lat1": 60
+  },
+  "generator": "europe-v1",
+  "sha256": "8a888976922aba0e23f7d9fe47766e86c0dbb0c04a1f369c24a25caf096b512e"
+}
