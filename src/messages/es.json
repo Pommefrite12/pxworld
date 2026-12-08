@@ -8,6 +8,7 @@
     "home": "{brandLogo} — inicio",
     "main": "Navegación principal",
     "discover": "Descubrir",
+    "puzzle": "Puzle",
     "leaveTrace": "Dejar mi huella",
     "signIn": "Iniciar sesión",
     "signOut": "Cerrar sesión",
@@ -579,7 +580,8 @@
     "contact": "Contacto",
     "virtual": "{brand} vende un derecho digital de uso de un emplazamiento virtual en un mapa, como contribución a una obra colaborativa. No es un bien inmueble, ni un derecho de propiedad intelectual, ni una promesa de que el archivo se conserve para siempre.",
     "projects": "Proyectos colectivos",
-    "ranking": "Clasificación"
+    "ranking": "Clasificación",
+    "puzzle": "El Puzle del Mundo"
   },
   "auth": {
     "email": "Correo electrónico",
@@ -1005,5 +1007,80 @@
     "creationsCount": "{n, plural, one {# creación} other {# creaciones}}",
     "best": "la mejor: {title}",
     "rules": "Solo cuentan los «me gusta» de otras cuentas activas: el «me gusta» del propio autor en su creación y los de cuentas suspendidas se ignoran. Una creación oculta por la moderación no se clasifica. Los empates comparten puesto; la creación más antigua va primero. La puntuación de los creadores es la suma de los «me gusta» de todas sus creaciones."
+  },
+  "puzzle": {
+    "title": "El Puzle del Mundo",
+    "description": "Una sola imagen del mundo, cortada en miles de piezas y mezclada. Todos intercambian piezas, de dos en dos, hasta que cada una vuelva a su sitio.",
+    "canvasLabel": "El tablero del puzle. Arrastra para mover, rueda o pellizco para hacer zoom, flechas para desplazarte, más y menos para el zoom. Selecciona una pieza y luego otra para intercambiarlas.",
+    "loading": "Abriendo el puzle…",
+    "notReady": "El puzle aún no está listo. Vuelve pronto.",
+    "loadFailed": "No se pudo cargar el puzle. Comprueba tu conexión e inténtalo de nuevo.",
+    "progress": "{placed} de {total} piezas en su sitio",
+    "stats": "{players, plural, one {# jugador} other {# jugadores}} · {swaps, plural, one {# intercambio} other {# intercambios}}",
+    "status": {
+      "draft": "El puzle aún no ha abierto.",
+      "paused": "El puzle está en pausa por ahora.",
+      "complete": "La imagen está completa. ¡Gracias a todos!"
+    },
+    "moves": {
+      "title": "Tus movimientos",
+      "freeReady": "Tu movimiento gratuito del día está listo",
+      "freeUsed": "Movimiento gratuito usado. El siguiente llega a las 00:00 UTC.",
+      "paid": "{count, plural, one {# movimiento extra} other {# movimientos extra}}",
+      "mine": "{count, plural, one {# pieza colocada por ti} other {# piezas colocadas por ti}}"
+    },
+    "signInToPlay": "Inicia sesión para mover piezas",
+    "signIn": "Iniciar sesión",
+    "verifyEmail": "Confirma tu correo electrónico para mover piezas",
+    "hint": {
+      "far": "Acércate con el zoom, o toca el mapa, para empezar a mover piezas.",
+      "pick": "Toca una pieza y luego otra: intercambian sus lugares.",
+      "selected": "Pieza seleccionada. Toca otra pieza para intercambiar, o pulsa Escape."
+    },
+    "toast": {
+      "placed": "{count, plural, one {¡Por fin en casa! # pieza está en su sitio.} other {¡Por fin en casa! # piezas están en su sitio.}}",
+      "swapped": "Intercambio hecho. Ninguna de las dos piezas está aún en su sitio.",
+      "locked": "Esta pieza ya está en su sitio: no puede moverse más.",
+      "lockedNow": "Alguien acaba de poner esta pieza en su sitio.",
+      "stale": "Alguien movió una de estas piezas antes que tú. El tablero se ha actualizado: inténtalo de nuevo.",
+      "noMoves": "No te quedan movimientos hoy. Tu movimiento gratuito vuelve a las 00:00 UTC.",
+      "slowDown": "Más despacio: demasiadas solicitudes.",
+      "error": "Algo salió mal. Inténtalo de nuevo.",
+      "paused": "El puzle está en pausa: ninguna pieza puede moverse por ahora.",
+      "complete": "La imagen está completa: no queda nada por mover."
+    },
+    "controls": {
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "fit": "Ver el mundo entero",
+      "goTo": "Ir a…",
+      "how": "Cómo jugar",
+      "board": "Clasificación"
+    },
+    "places": {
+      "paris": "París · Torre Eiffel",
+      "london": "Londres · Big Ben",
+      "rome": "Roma · Coliseo",
+      "barcelona": "Barcelona · Sagrada Família",
+      "berlin": "Berlín · Puerta de Brandeburgo",
+      "athens": "Atenas · Partenón"
+    },
+    "how": {
+      "title": "Cómo jugar",
+      "intro": "El mundo es una imagen gigante, cortada en piezas y mezclada. Tu misión: ayudar a devolver cada pieza a su sitio.",
+      "s1": "Acércate en el mapa y toca una pieza, luego otra: las dos piezas intercambian sus lugares.",
+      "s2": "Una pieza que llega a su sitio correcto se pone en color y queda bloqueada para siempre. Una pieza mal colocada sigue en blanco y negro.",
+      "s3": "Todos juegan en el mismo tablero, al mismo tiempo. Cada día a las 00:00 UTC recibes un movimiento gratuito.",
+      "s4": "Busca pistas: la forma de la pieza (una lengüeta debe encajar en un hueco), la imagen que lleva y lo que sabes del mundo.",
+      "start": "Empezar a jugar",
+      "close": "Cerrar"
+    },
+    "board": {
+      "title": "Clasificación",
+      "players": "Jugadores",
+      "countries": "Países",
+      "empty": "Nadie ha puesto aún una pieza en su sitio. ¡Sé el primero!",
+      "placed": "{count, plural, one {# pieza} other {# piezas}}"
+    }
   }
 }

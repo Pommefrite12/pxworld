@@ -104,6 +104,7 @@ export function SiteHeader({ viewer, center, cta, className = "" }: { viewer: He
         <div className="mx-auto hidden w-full max-w-md md:block">{center}</div>
         <nav className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2" aria-label={t("main")}>
           <Link href="/discover" className="btn btn-nav btn-sm hidden sm:inline-flex">{t("discover")} <span aria-hidden>›</span></Link>
+          <Link href="/puzzle" className="btn btn-nav btn-sm hidden sm:inline-flex" data-testid="nav-puzzle">{t("puzzle")} <span aria-hidden>›</span></Link>
           {cta}
           <LocaleSwitch />
           {viewer ? <AccountMenu viewer={viewer} /> : <Link href="/auth/sign-in" className="btn btn-secondary btn-sm max-sm:!px-2.5" data-testid="sign-in-link" aria-label={t("signIn")}>

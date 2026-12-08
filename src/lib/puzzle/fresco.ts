@@ -13,7 +13,7 @@ import { OVERHANG } from "./shape";
  *   - the colour of the pieces that are at their place.
  * The prototype keeps the whole picture in memory (1584 × 1472 px: 7 MB). A world of 100 million pieces cannot: see docs/PUZZLE/CONCEPTION.md (tiles).
  */
-export interface FrescoMeta { pw: number; ph: number; n: number; width: number; height: number }
+export interface FrescoMeta { pw: number; ph: number; n: number; width: number; height: number; places: { id: string; x: number; y: number }[] }
 export interface Fresco { meta: FrescoMeta; rgb: Buffer }
 
 const g = globalThis as unknown as { __pxFresco?: Promise<Fresco> };
@@ -23,6 +23,10 @@ async function load(): Promise<Fresco> {
   const { data, info } = await sharp(path.join(dir, "fresco.png")).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   if (info.channels !== 3 || info.width !== meta.width || info.height !== meta.height) throw new Error("assets/puzzle/fresco.png does not match fresco.json");
   return { meta, rgb: data };
+}
+/** Only the description of the picture (cheap: no pixels are read). */
+export async function getFrescoMeta(): Promise<FrescoMeta> {
+  return JSON.parse(await fs.readFile(path.join(process.cwd(), "assets", "puzzle", "fresco.json"), "utf8")) as FrescoMeta;
 }
 export function getFresco(): Promise<Fresco> {
   return (g.__pxFresco ??= load().catch((e) => { g.__pxFresco = undefined; throw e; }));

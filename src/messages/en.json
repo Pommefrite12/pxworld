@@ -8,6 +8,7 @@
     "home": "{brandLogo} — home",
     "main": "Main navigation",
     "discover": "Discover",
+    "puzzle": "Puzzle",
     "leaveTrace": "Leave my trace",
     "signIn": "Sign in",
     "signOut": "Sign out",
@@ -579,7 +580,8 @@
     "contact": "Contact",
     "virtual": "{brand} sells a digital right to use a virtual placement on a map, as a contribution to a collaborative work. It is not real estate, nor an intellectual property right, nor a promise that the archive will be kept for ever.",
     "projects": "Group projects",
-    "ranking": "Ranking"
+    "ranking": "Ranking",
+    "puzzle": "The World Puzzle"
   },
   "auth": {
     "email": "Email",
@@ -1552,5 +1554,80 @@
     "creationsCount": "{n, plural, one {# creation} other {# creations}}",
     "best": "best: {title}",
     "rules": "Only likes from other, active accounts count: the author's own like on their creation, and likes from suspended accounts, are ignored. A creation that is hidden by moderation is not ranked. Ties share a rank; the earlier creation comes first. The creators' score is the sum of the likes of all their creations."
+  },
+  "puzzle": {
+    "title": "The World Puzzle",
+    "description": "One picture of the world, cut into thousands of pieces and shuffled. Everybody swaps pieces, two by two, until each is back where it belongs.",
+    "canvasLabel": "The puzzle board. Drag to move, scroll or pinch to zoom, arrow keys to pan, plus and minus to zoom. Select a piece, then another, to swap them.",
+    "loading": "Opening the puzzle…",
+    "notReady": "The puzzle is not ready yet. Please come back soon.",
+    "loadFailed": "The puzzle could not be loaded. Check your connection and try again.",
+    "progress": "{placed} of {total} pieces in place",
+    "stats": "{players, plural, one {# player} other {# players}} · {swaps, plural, one {# swap} other {# swaps}}",
+    "status": {
+      "draft": "The puzzle has not opened yet.",
+      "paused": "The puzzle is paused for now.",
+      "complete": "The picture is complete. Thank you all!"
+    },
+    "moves": {
+      "title": "Your moves",
+      "freeReady": "Your free move of the day is ready",
+      "freeUsed": "Free move used. The next one comes at 00:00 UTC.",
+      "paid": "{count, plural, one {# bonus move} other {# bonus moves}}",
+      "mine": "{count, plural, one {# piece placed by you} other {# pieces placed by you}}"
+    },
+    "signInToPlay": "Sign in to move pieces",
+    "signIn": "Sign in",
+    "verifyEmail": "Confirm your email address to move pieces",
+    "hint": {
+      "far": "Zoom in, or tap the map, to start moving pieces.",
+      "pick": "Tap a piece, then another one: they swap places.",
+      "selected": "Piece selected. Tap another piece to swap, or press Escape."
+    },
+    "toast": {
+      "placed": "{count, plural, one {Home at last! # piece is now in place.} other {Home at last! # pieces are now in place.}}",
+      "swapped": "Swapped. Neither piece is at its place yet.",
+      "locked": "This piece is already in its place: it cannot move any more.",
+      "lockedNow": "Somebody just put this piece in its place.",
+      "stale": "Somebody moved one of these pieces first. The board has been refreshed: try again.",
+      "noMoves": "No move left today. Your free move comes back at 00:00 UTC.",
+      "slowDown": "Slow down a little: too many requests.",
+      "error": "Something went wrong. Please try again.",
+      "paused": "The puzzle is paused: no piece can move for now.",
+      "complete": "The picture is complete: nothing left to move."
+    },
+    "controls": {
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Show the whole world",
+      "goTo": "Go to…",
+      "how": "How to play",
+      "board": "Leaderboard"
+    },
+    "places": {
+      "paris": "Paris · Eiffel Tower",
+      "london": "London · Big Ben",
+      "rome": "Rome · Colosseum",
+      "barcelona": "Barcelona · Sagrada Família",
+      "berlin": "Berlin · Brandenburg Gate",
+      "athens": "Athens · Parthenon"
+    },
+    "how": {
+      "title": "How to play",
+      "intro": "The world is a giant picture, cut into pieces and shuffled. Your job: help put every piece back where it belongs.",
+      "s1": "Zoom in on the map and tap a piece, then tap another one: the two pieces swap places.",
+      "s2": "A piece that lands in its right place turns to colour and is locked for ever. A piece in the wrong place stays black and white.",
+      "s3": "Everybody plays on the same board, at the same time. Every day at 00:00 UTC you get one free move.",
+      "s4": "Look for clues: the shape of a piece (a tab must meet a hollow), the picture on it, and what you know of the world.",
+      "start": "Start playing",
+      "close": "Close"
+    },
+    "board": {
+      "title": "Leaderboard",
+      "players": "Players",
+      "countries": "Countries",
+      "empty": "Nobody has put a piece in its place yet. Be the first!",
+      "placed": "{count, plural, one {# piece} other {# pieces}}"
+    }
   }
 }

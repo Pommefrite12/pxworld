@@ -46,7 +46,10 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
 const png = await sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png({ palette: true, colours: 64, compressionLevel: 9 }).toBuffer();
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, "fresco.png"), png);
-const meta = { pw, ph, n, width: W, height: H, k, window: { lon0, lon1: +lon1.toFixed(4), lat0: +lat0.toFixed(4), lat1 }, generator: "europe-v1", sha256: crypto.createHash("sha256").update(png).digest("hex") };
+// the landmarks, for the "go to" menu of the screen: where each stands in the picture (art px). Geography is public knowledge, so naming a place leaks nothing.
+const PLACES = { Paris: "paris", Londres: "london", Rome: "rome", Barcelone: "barcelona", Berlin: "berlin", "Athènes": "athens" };
+const places = Object.entries(art.pos).filter(([name]) => PLACES[name]).map(([name, [x, y]]) => ({ id: PLACES[name], x: Math.round(x), y: Math.round(y) }));
+const meta = { pw, ph, n, width: W, height: H, k, places, window: { lon0, lon1: +lon1.toFixed(4), lat0: +lat0.toFixed(4), lat1 }, generator: "europe-v1", sha256: crypto.createHash("sha256").update(png).digest("hex") };
 fs.writeFileSync(path.join(OUT, "fresco.json"), JSON.stringify(meta, null, 2) + "\n");
 
 // the analysis of the pieces: a piece that is flat (a single colour, or barely any contrast) or that has a twin is hard to place and dull to hold

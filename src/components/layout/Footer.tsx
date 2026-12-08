@@ -15,6 +15,7 @@ export async function Footer() {
           <Link href="/discover" className="hover:underline">{t("discover")}</Link>
           <Link href="/about" className="hover:underline">{t("about")}</Link>
           <Link href="/ranking" className="hover:underline">{t("ranking")}</Link>
+          <Link href="/puzzle" className="hover:underline">{t("puzzle")}</Link>
           <Link href="/projects" className="hover:underline">{t("projects")}</Link>
           <Link href="/rules" className="hover:underline">{t("rules")}</Link>
           <Link href="/terms" className="hover:underline">{t("terms")}</Link>
