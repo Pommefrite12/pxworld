@@ -19,6 +19,11 @@ async function resetPuzzle() {
   await sql("update public.puzzle_counters set swaps = 0, locked = 0");
   await sql("update public.puzzle_settings set status = 'open' where id = 1");
 }
+/** The number of pieces of the board, written as the screen writes it ("10,240"). */
+async function pieceCount() {
+  const [s] = await sql<{ pw: number; ph: number }>("select pw, ph from public.puzzle_settings where id = 1");
+  return { n: s!.pw * s!.ph, text: (s!.pw * s!.ph).toLocaleString("en-US") };
+}
 async function params() {
   const [s] = await sql<{ seed: string; pw: number; ph: number; n: number; chunk: number }>("select seed, pw, ph, n, chunk from public.puzzle_settings where id = 1");
   return { ...s!, board: makeBoard(s!) };
@@ -48,7 +53,7 @@ test.describe("the world puzzle", () => {
     await openBoard(page);
     const canvas = page.getByTestId("puzzle-canvas");
     await expect(canvas).toHaveAttribute("data-mode", "overview");                         // the whole world, in one image
-    await expect(page.getByTestId("puzzle-progress-text")).toContainText(/0 of 9,108 pieces in place/);
+    await expect(page.getByTestId("puzzle-progress-text")).toContainText(`0 of ${(await pieceCount()).text} pieces in place`);
     await expect(page.getByTestId("puzzle-signin")).toBeVisible();                          // a visitor can look, not play
     await page.getByTestId("puzzle-goto").selectOption("paris");
     await expect(canvas).toHaveAttribute("data-mode", "pieces");
@@ -121,7 +126,7 @@ test.describe("the world puzzle", () => {
     await clickSlot(page, a);
     await clickSlot(page, n);
     await expect(page.getByTestId("puzzle-toast")).toHaveAttribute("data-code", "placed");
-    await expect(page.getByTestId("puzzle-progress-text")).toContainText(/1 of 9,108/);
+    await expect(page.getByTestId("puzzle-progress-text")).toContainText(`1 of ${(await pieceCount()).text}`);
     await expect.poll(async () => (await slotInfo(page, a)).locked).toBe(true);
     expect((await slotInfo(page, a)).piece).toBe(board.pieceFor(a));
     // a locked piece cannot be picked up
@@ -138,7 +143,7 @@ test.describe("the world puzzle", () => {
     const j = await (await request.get("/api/puzzle/state")).json();
     const [c] = await sql<{ n: string }>("select coalesce(sum(locked), 0) as n from public.puzzle_counters");
     expect(j.locked).toBe(Number(c!.n));
-    expect(j.pieces).toBe(9108);
+    expect(j.pieces).toBe((await pieceCount()).n);
     expect(JSON.stringify(j)).not.toMatch(/seed/i);                                       // the secret never leaves the server
   });
 

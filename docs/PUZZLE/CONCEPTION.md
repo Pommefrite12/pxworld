@@ -12,9 +12,9 @@ Le puzzle est ajouté **à côté** de Hieropix, dans la même application (mêm
 
 | Livré | Détail |
 |---|---|
-| Une fresque de **9 108 pièces** (99 × 92, pièces de 16 × 16 pixels d'art) | La carte illustrée de l'Europe de l'Ouest : **vraies côtes** (données géographiques déjà utilisées par la carte du site), mer, relief, fleuves, champs, forêts, villes, et **six monuments posés à leurs vraies coordonnées** (tour Eiffel, Big Ben, Colisée, Sagrada Família, porte de Brandebourg, Parthénon). Dessinée par code (`scripts/puzzle/make-fresco.mjs`), reproductible à l'identique. |
+| Une fresque de **10 240 pièces** (128 × 80, pièces de 16 × 16 pixels d'art) | Le **planisphère** de la carte du site (même projection, mêmes **vraies côtes**) : mer et banquise, relief (Rocheuses, Andes, Himalaya, Alpes…), climats (déserts, steppes, forêts, taïga, toundra, jungle, calottes glaciaires), fleuves, lacs, champs, forêts, villes, bateaux, baleines, icebergs, deux roses des vents, et **seize symboles posés à leurs vraies coordonnées** : tour Eiffel, Big Ben, Colisée, Sagrada Família, porte de Brandebourg, Parthénon, Basile-le-Bienheureux, pyramides, statue de la Liberté, Golden Gate, Christ Rédempteur, Machu Picchu, Taj Mahal, Grande Muraille, mont Fuji, Opéra de Sydney. Dessinée par code (`scripts/puzzle/make-fresco.mjs`), reproductible à l'identique. Un pixel d'art couvre environ 20 km : les symboles sont volontairement **exagérés** (comme sur une carte illustrée), et dans la zone la plus chargée (Europe) quelques-uns sont décalés de quelques pièces pour ne pas se recouvrir. |
 | De **vraies pièces de puzzle**, à contour **lisse** | Chaque pièce a des tenons et des creux (courbes de Bézier). Le contour est découpé en vectoriel dans le navigateur : il reste net à tout niveau de zoom, jamais en escalier. Deux pièces voisines partagent exactement la même courbe : elles s'emboîtent. |
-| Le jeu | Zoom/déplacement (souris, molette, pincement, clavier), sélection d'une pièce puis d'une seconde, échange animé, pièce verrouillée en couleur avec un éclat doré, messages clairs, règles au premier passage, menu « Aller à… » (les six monuments), classement des joueurs et des pays (lignes réelles uniquement). |
+| Le jeu | Zoom/déplacement (souris, molette, pincement, clavier), sélection d'une pièce puis d'une seconde, échange animé, pièce verrouillée en couleur avec un éclat doré, messages clairs, règles au premier passage, menu « Aller à… » (les seize monuments), classement des joueurs et des pays (lignes réelles uniquement). |
 | Un serveur qui décide de tout | L'échange est **une seule opération atomique** en base (`px_puzzle_swap`) : le coup n'est dépensé que si l'échange est fait ; deux joueurs qui visent la même pièce ne peuvent pas se la prendre à moitié ; un joueur qui voyait un état périmé est refusé **sans perdre son coup**. |
 | Quatre langues | Français, anglais, espagnol, chinois (comme le reste du site). |
 | Tests | Unitaires (permutation, formes), base de données (parité TypeScript/SQL, échanges, concurrence, coups du jour), navigateur (ouverture, échange par clic, verrouillage, secret). |
@@ -51,7 +51,7 @@ Navigateur (canvas)  ──►  /api/puzzle/*  ──►  PostgreSQL (fonctions 
 
 | Table | Rôle |
 |---|---|
-| `puzzle_settings` (1 ligne) | clé secrète, dimensions (99 × 92), taille d'une pièce (16), taille d'un bloc (16), état (`draft/open/paused/complete`). **La clé et les dimensions sont gelées dès qu'un bloc existe** (garde-fou en base). |
+| `puzzle_settings` (1 ligne) | clé secrète, dimensions (128 × 80), taille d'une pièce (16), taille d'un bloc (16), état (`draft/open/paused/complete`). **La clé et les dimensions sont gelées dès qu'un bloc existe** (garde-fou en base). |
 | `puzzle_chunks` | un bloc : `pieces`, `locked`, `version` (≈ 1,3 Ko). |
 | `puzzle_players` | un joueur : jour du dernier coup gratuit, coups bonus, échanges, pièces placées. |
 | `puzzle_counters` | compteurs du monde, **répartis sur 16 lignes** pour éviter que des milliers d'échanges par seconde fassent la queue sur une seule ligne. |
@@ -74,8 +74,8 @@ Toutes les tables ont la sécurité par ligne activée et sont **fermées** au n
 ## 6. Les pièces et la fresque
 
 * **Taille** : 16 × 16 pixels d'art par pièce (réglable ; 12 est possible, voir « décisions »). Une pièce est affichée avec ses tenons, qui dépassent d'environ 35 % de son côté.
-* **Fresque du prototype** : 1 584 × 1 472 pixels = 9 108 pièces. Le fichier (`assets/puzzle/fresco.png`, 488 Ko) est **la réponse** : il est volontairement hors de `public/`, lu seulement par le serveur.
-* **Outil d'analyse des pièces faibles** (inclus dans `make-fresco.mjs`) : compte les pièces **uniformes** (une seule couleur), **plates** (très peu de contraste, aucun contour) et **jumelles** (identiques à une autre). Résultat actuel : **0 uniforme, 54 plates (0,6 %), 80 jumelles (0,9 %)** sur 9 108 ; contraste médian 29, 5ᵉ centile 22. Les 54 plates sont de la haute mer : à retravailler (vagues, bateaux, courants) avant toute version publique. Les jumelles sont des motifs répétés (vagues, champs).
+* **Fresque du prototype** : 2 048 × 1 280 pixels = 10 240 pièces (8 × 5 blocs). Le fichier (`assets/puzzle/fresco.png`, 618 Ko) est **la réponse** : il est volontairement hors de `public/`, lu seulement par le serveur.
+* **Outil d'analyse des pièces faibles** (inclus dans `make-fresco.mjs`) : compte les pièces **uniformes** (une seule couleur), **plates** (très peu de contraste, aucun contour) et **jumelles** (identiques à une autre). Résultat actuel : **0 uniforme, 3 plates (0,03 %), 0 jumelle** sur 10 240 ; contraste médian 30, 5ᵉ centile 17. Un planisphère est surtout de l'océan (70 % de la surface) : pour qu'aucune pièce de mer ne soit unie, la mer porte des courbes de profondeur, une houle dont la direction tourne lentement, un quadrillage fin tous les 10 degrés (comme une carte marine), des bateaux, des baleines, des icebergs, un serpent de mer, des atolls et des roses des vents ; les terres portent des dunes, des champs rayés, des forêts d'arbres dessinés un à un. Les pièces de mer restent cependant **les plus difficiles à placer** (c'est la nature d'un puzzle d'océan) : les contours des pièces et la continuité de la houle et du quadrillage servent d'indices.
 
 ## 7. Mesures du prototype (machine de développement, base locale)
 
@@ -88,17 +88,17 @@ Toutes les tables ont la sécurité par ligne activée et sont **fermées** au n
 | Échanges simultanés (32 connexions, blocs partagés aux bords) | **≈ 5 700 échanges/s**, 0 erreur, 0 perte |
 | Lecture/verrou seul, 32 connexions | ≈ 9 500 appels/s |
 | Une ligne de bloc / une ligne de journal | 1 328 octets / 88 octets |
-| Fresque (PNG à palette) | 0,214 octet par pixel d'art, soit ≈ 55 octets par pièce |
-| Planche d'un bloc (WebP sans perte, 256 pièces en gris) | ≈ 47 Ko, ≈ 150 ms de fabrication (première demande) |
-| Image d'ensemble (9 108 pièces, 396 × 368 px, WebP avec perte) | ≈ 47 Ko |
+| Fresque (PNG à palette) | 0,242 octet par pixel d'art, soit ≈ 62 octets par pièce |
+| Planche d'un bloc (WebP sans perte, 256 pièces en gris) | ≈ 53 Ko, ≈ 125 ms de fabrication (première demande) |
+| Image d'ensemble (10 240 pièces, 512 × 320 px, WebP avec perte) | ≈ 52 Ko |
 
 ## 8. Passage à l'échelle — scénarios
 
-Hypothèses (à vérifier en phase 3) : pièces de 16 px (256 px d'art par pièce) ; fresque 0,214 octet/pixel (la vraie fresque, plus détaillée, pèsera plus : prévoir ×2 à ×4) ; état 5,2 octets par emplacement ; un journal de 88 octets + index ≈ 130 octets par échange ; il faut **au moins la moitié du nombre de pièces en échanges** pour finir (chaque échange en place au plus 2).
+Hypothèses (à vérifier en phase 3) : pièces de 16 px (256 px d'art par pièce) ; fresque 0,242 octet/pixel (la vraie fresque, plus détaillée, pèsera plus : prévoir ×2 à ×4) ; état 5,2 octets par emplacement ; un journal de 88 octets + index ≈ 130 octets par échange ; il faut **au moins la moitié du nombre de pièces en échanges** pour finir (chaque échange en place au plus 2).
 
 | Pièces | Grille | Fresque (px d'art) | Fresque PNG (×1 à ×4) | État (si tout est ouvert) | Échanges minimum pour finir | Journal correspondant |
 |---:|---|---:|---:|---:|---:|---:|
-| 9 108 *(prototype)* | 99 × 92 | 2,3 M | 0,5 Mo | 47 Ko | ≈ 4 600 | 0,6 Mo |
+| 10 240 *(prototype)* | 128 × 80 | 2,6 M | 0,6 Mo | 53 Ko | ≈ 5 100 | 0,7 Mo |
 | 1 M | ≈ 1 265 × 790 | 256 M | 55–220 Mo | 5 Mo | 500 k | 65 Mo |
 | 5 M | ≈ 2 830 × 1 770 | 1,3 G | 0,3–1,1 Go | 26 Mo | 2,5 M | 325 Mo |
 | 10 M | ≈ 4 000 × 2 500 | 2,6 G | 0,5–2,2 Go | 52 Mo | 5 M | 650 Mo |

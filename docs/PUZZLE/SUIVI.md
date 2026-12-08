@@ -7,7 +7,7 @@
 | Phase | État |
 |---|---|
 | **1. Conception** | ✅ faite : architecture, modèle de données, anti-triche, mesures, scénarios 1 → 100 M (voir CONCEPTION.md). Les décisions du propriétaire sont listées au §9. |
-| **2. Prototype jouable (~10 000 pièces)** | ✅ livré sur la branche de test : 9 108 pièces, vraies pièces à contour lisse, échanges atomiques, verrouillage, coup gratuit du jour, classement, 4 langues, tests. |
+| **2. Prototype jouable (~10 000 pièces)** | ✅ livré sur la branche de test : planisphère de 10 240 pièces (128 × 80), vraies pièces à contour lisse, échanges atomiques, verrouillage, coup gratuit du jour, classement, 4 langues, tests. |
 | 3. Validation (charge, performance, anti-triche, mobile) | ⏳ à faire. Premières mesures locales dans CONCEPTION.md §7 ; il reste les tests sur la vraie base (Supabase), à 100 k / 1 M de pièces, et sur de vrais téléphones. |
 | 4. Production | ⏳ à faire (liste ci-dessous). |
 
@@ -17,7 +17,7 @@
 - [x] Tables, fonctions, sécurité (RLS, droits fermés), migration 31
 - [x] Échange atomique, état périmé sans perte de coup, verrouillage, concurrence testée
 - [x] Coup gratuit quotidien non cumulable (00:00 UTC), coups bonus (côté base)
-- [x] Fresque de l'Europe (vraies côtes, 6 monuments, outil d'analyse des pièces faibles)
+- [x] Fresque : le planisphère du site (vraies côtes, relief, climats, 16 symboles aux vraies coordonnées, mer travaillée, outil d'analyse des pièces faibles : 0 unie, 0 jumelle) ; migration 32 (remise à zéro du plateau pour la nouvelle taille)
 - [x] Formes de pièces lisses, clé secrète (une forme ne dit pas la place)
 - [x] Routes d'API, planches d'images, image d'ensemble, limites de débit
 - [x] Écran de jeu (ordinateur et téléphone), règles, classement, « Aller à… »
@@ -32,7 +32,7 @@
 - [ ] Images de partage (progression, pièce placée)
 - [ ] Pages juridiques propres au puzzle (conditions de vente de coups, règles du jeu) — **à faire relire par un juriste**
 - [ ] Fresque finale : choix de la taille, production artistique, pyramide de tuiles (voir CONCEPTION.md §8)
-- [ ] Mer : traiter les 54 pièces trop plates relevées par l'outil d'analyse
+- [ ] Fresque : relecture artistique du planisphère par le propriétaire (couleurs, symboles, lieux à ajouter ; liste par pays à valider)
 - [ ] Phase 3 : charge sur la vraie base, mesure de la diffusion d'images, test sur téléphones réels
 - [ ] Mise en ligne du puzzle sur le nom de domaine (le site de test fonctionne déjà sur la branche de déploiement)
 

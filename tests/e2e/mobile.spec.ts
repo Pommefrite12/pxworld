@@ -33,6 +33,18 @@ test.describe("mobile (touch)", () => {
     expect(overflow).toBe(false);
   });
 
+  test("the puzzle fits a phone: no sideways scrolling, the rules and the toolbar stay on the screen", async ({ page }) => {
+    await page.goto("/puzzle");
+    await expect(page.getByTestId("puzzle-canvas")).toBeVisible();
+    const vw = page.viewportSize()!.width, vh = page.viewportSize()!.height;
+    const within = async (id: string) => { const b = (await page.getByTestId(id).boundingBox())!; expect(b.x, `${id} starts inside the screen`).toBeGreaterThanOrEqual(0); expect(b.x + b.width, `${id} ends inside the screen`).toBeLessThanOrEqual(vw + 0.5); expect(b.y + b.height, `${id} is above the bottom edge`).toBeLessThanOrEqual(vh + 0.5); };
+    await within("puzzle-how-start"); // the rules open on the first visit, and their button can be reached
+    await page.getByTestId("puzzle-how-start").click();
+    await page.waitForSelector('[data-testid="puzzle-canvas"][data-ready="1"]');
+    await within("puzzle-goto");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
+  });
+
   test("no horizontal scrolling on content pages", async ({ page }) => {
     for (const p of ["/discover", "/rules", "/auth/sign-in"]) {
       await page.goto(p);

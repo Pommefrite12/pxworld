@@ -665,9 +665,9 @@ Attendu : `applying …_free_parcels_on_water.sql … ok`. On peut relancer la c
 
 Les règles sont celles d'une parcelle d'eau payée : au moins **la moitié** des pixels doit être de l'eau (réglage `min_water_percent`), le quota est **commun** à la terre et à l'eau (une seule empreinte à la fois, trois au total), et c'est **un achat d'eau** qui recouvre une empreinte d'eau (un achat de terre ne recouvre que les empreintes de terre, car terre et eau n'ont jamais un pixel en commun). Sur la carte : choisissez **Eau**, puis une taille de 1 à 24 pixels : le panneau affiche **Gratuit**.
 
-## Étape 17 : le puzzle planétaire (migration 31, 2 min)
+## Étape 17 : le puzzle planétaire (migrations 31 et 32, 2 min)
 
-Le puzzle (page `/puzzle`, lien « Puzzle » dans l'en-tête) a **une migration** : elle crée ses tables et ses fonctions, et ne touche à rien de Hieropix. **Sans elle, la page `/puzzle` affiche une erreur.**
+Le puzzle (page `/puzzle`, lien « Puzzle » dans l'en-tête) a **deux migrations** : la 31 crée ses tables et ses fonctions, la 32 met le plateau à la taille du planisphère (128 × 80 pièces) et **le remet à zéro** (les échanges déjà joués sur l'ancien plateau de test sont effacés ; les coups achetés et le jour du coup gratuit sont gardés). Aucune ne touche à Hieropix. **Sans elle, la page `/puzzle` affiche une erreur.**
 
 **Cette commande se tape dans le terminal du Codespace, jamais dans le « SQL Editor » de Supabase** (l'éditeur SQL ne comprend que du SQL : `node …` y donne `syntax error at or near "node"`).
 
@@ -679,7 +679,7 @@ git pull
 ```bash
 node scripts/migrate.mjs --env .env.production.local
 ```
-Attendu : la première ligne dit `aws-…pooler.supabase.com (managed, over TLS)` (pas `127.0.0.1`), puis `applying …_puzzle.sql … ok`. On peut relancer la commande sans risque. Si le fichier `.env.production.local` n'existe plus, recréez-le comme à l'étape 9, point 1, ou utilisez la variante `DATABASE_URL='…' node scripts/migrate.mjs` de l'étape 1F.
+Attendu : la première ligne dit `aws-…pooler.supabase.com (managed, over TLS)` (pas `127.0.0.1`), puis `applying …_puzzle.sql … ok` et `applying …_puzzle_planisphere.sql … ok` (ou seulement la seconde, si la première est déjà faite). On peut relancer la commande sans risque. Si le fichier `.env.production.local` n'existe plus, recréez-le comme à l'étape 9, point 1, ou utilisez la variante `DATABASE_URL='…' node scripts/migrate.mjs` de l'étape 1F.
 3. Ouvrez `https://hieropix.com/fr/puzzle` : connectez-vous avec un compte **dont l'e-mail est vérifié**. Vous avez un coup gratuit par jour (à 00:00 UTC).
 
 La fresque et les règles sont décrites dans `docs/PUZZLE/CONCEPTION.md`.

@@ -1063,7 +1063,17 @@
       "rome": "Roma · Coliseo",
       "barcelona": "Barcelona · Sagrada Família",
       "berlin": "Berlín · Puerta de Brandeburgo",
-      "athens": "Atenas · Partenón"
+      "athens": "Atenas · Partenón",
+      "moscow": "Moscú · Catedral de San Basilio",
+      "giza": "Guiza · Pirámides y Esfinge",
+      "newyork": "Nueva York · Estatua de la Libertad",
+      "sanfrancisco": "San Francisco · Golden Gate",
+      "rio": "Río de Janeiro · Cristo Redentor",
+      "machupicchu": "Machu Picchu",
+      "agra": "Agra · Taj Mahal",
+      "greatwall": "China · Gran Muralla",
+      "fuji": "Japón · Monte Fuji",
+      "sydney": "Sídney · Ópera"
     },
     "how": {
       "title": "Cómo jugar",
