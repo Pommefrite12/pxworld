@@ -90,7 +90,7 @@ Toutes les tables ont la sécurité par ligne activée et sont **fermées** au n
 | Une ligne de bloc / une ligne de journal | 1 328 octets / 88 octets |
 | Fresque (PNG à palette) | 0,214 octet par pixel d'art, soit ≈ 55 octets par pièce |
 | Planche d'un bloc (WebP sans perte, 256 pièces en gris) | ≈ 47 Ko, ≈ 150 ms de fabrication (première demande) |
-| Image d'ensemble (9 108 pièces, 396 × 368 px, WebP avec perte) | quelques dizaines de Ko |
+| Image d'ensemble (9 108 pièces, 396 × 368 px, WebP avec perte) | ≈ 47 Ko |
 
 ## 8. Passage à l'échelle — scénarios
 
