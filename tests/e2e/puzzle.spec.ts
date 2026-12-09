@@ -156,4 +156,33 @@ test.describe("the world puzzle", () => {
     // an unplaced piece's colour is not served either: its sprite is grey (the atlas of a fresh chunk has no colour)
     expect(j.chunks[0].l).toMatch(/^0{256}$/);
   });
+
+  test("an administrator can preview the finished picture; nobody else can, and the game itself is not touched", async ({ page, request }) => {
+    const { board, pw } = await params();
+    const state = () => sql<{ swaps: string; locked: string; chunks: string }>("select (select coalesce(sum(swaps), 0) from public.puzzle_counters) as swaps, (select coalesce(sum(locked), 0) from public.puzzle_counters) as locked, (select count(*) from public.puzzle_chunks) as chunks");
+    const before = (await state())[0];
+    // a visitor and an ordinary player are refused, by the server
+    expect([401, 403]).toContain((await request.get("/api/puzzle/chunks?ids=0&preview=1")).status());
+    await signIn(page, "plain-preview@example.test");
+    for (const u of ["/api/puzzle/chunks?ids=0&preview=1", "/api/puzzle/atlas/0?v=0&preview=1", "/api/puzzle/overview?preview=1"]) expect((await page.request.get(u)).status(), u).toBe(403);
+    await openBoard(page);
+    await expect(page.getByTestId("puzzle-preview")).toHaveCount(0);                      // no button for a player
+    // the administrator
+    expect((await page.request.post("/api/dev/login", { data: { email: "boss-preview@example.test", username: "bosspreview", role: "admin" } })).ok()).toBeTruthy();
+    await openBoard(page);
+    await page.getByTestId("puzzle-preview").click();
+    await expect(page.getByTestId("puzzle-preview-banner")).toBeVisible();
+    const slot = 30 * pw + 70;
+    await goTo(page, (slot % pw) * 16 + 8, Math.floor(slot / pw) * 16 + 8);
+    await expect.poll(async () => (await slotInfo(page, slot)).piece, { timeout: 20_000 }).toBe(board.pieceFor(slot)); // every piece is at its place...
+    expect((await slotInfo(page, slot)).locked).toBe(true);                                // ...and shown in colour
+    await clickSlot(page, slot);                                                           // a click picks nothing: it is a picture
+    await expect(page.getByTestId("puzzle-canvas")).toHaveAttribute("data-selected", "");
+    // back to the game: the real board, which preview never touched
+    await page.getByTestId("puzzle-preview").click();
+    await expect(page.getByTestId("puzzle-preview-banner")).toHaveCount(0);
+    await expect.poll(async () => (await slotInfo(page, slot)).locked, { timeout: 20_000 }).toBe(false);
+    const after = (await state())[0];
+    expect(after).toEqual(before);
+  });
 });

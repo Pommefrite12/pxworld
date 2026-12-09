@@ -15,10 +15,10 @@ export interface PuzzleInfo {
   pw: number; ph: number; n: number; chunk: number; chunks: number; margin: number; sprite: number;
   pieces: number; locked: number; swaps: number; players: number; places: PlacePoint[];
 }
-export interface Me { signedIn: boolean; username?: string; emailConfirmed?: boolean; free_available?: boolean; paid_moves?: number; swaps?: number; placed?: number }
+export interface Me { signedIn: boolean; username?: string; emailConfirmed?: boolean; staff?: boolean; free_available?: boolean; paid_moves?: number; swaps?: number; placed?: number }
 export type ToastKind = "ok" | "info" | "error";
 export interface Toast { kind: ToastKind; code: string; n?: number; id: number }
-export interface UiState { info: PuzzleInfo | null; me: Me | null; selected: number | null; piecesMode: boolean; busy: boolean; toast: Toast | null; failed: string | null; scale: number }
+export interface UiState { info: PuzzleInfo | null; me: Me | null; selected: number | null; piecesMode: boolean; busy: boolean; toast: Toast | null; failed: string | null; scale: number; preview: boolean }
 
 interface ChunkState { id: number; v: number; p: Int32Array; l: Uint8Array; s: string[]; atlasV: number; atlas: ImageBitmap | null; loadingAtlas: boolean }
 interface Sprite { bm: ImageBitmap; idx: number; colored: boolean }
@@ -78,6 +78,8 @@ export class PuzzleEngine {
   private destroyed = false;
   private placed = false;
   private again = false;
+  /** The administrator's preview: the finished picture (nothing is read from or written to the game). Moves are disabled while it is on. */
+  private preview = false;
   private pointers = new Map<number, { x: number; y: number }>();
   private drag: { x: number; y: number; cx: number; cy: number; moved: number; t: number } | null = null;
   private pinch: { d: number; s: number } | null = null;
@@ -163,7 +165,7 @@ export class PuzzleEngine {
 
   private async loadOverview(): Promise<void> {
     try {
-      const r = await fetch("/api/puzzle/overview", { credentials: "same-origin" });
+      const r = await fetch(`/api/puzzle/overview${this.preview ? "?preview=1" : ""}`, { credentials: "same-origin" });
       if (!r.ok) return;
       const bm = await createImageBitmap(await r.blob());
       this.overview?.close(); this.overview = bm; this.overviewAt = Date.now(); this.requestRender();
@@ -192,7 +194,7 @@ export class PuzzleEngine {
       const ids = this.visibleChunkIds();
       if (ids.length === 0) return;
       const have = ids.filter((id) => this.chunks.has(id)).map((id) => `${id}:${this.chunks.get(id)!.v}`).join(",");
-      const j = await this.getJson<{ status: PuzzleInfo["status"]; chunks: { id: number; v: number; p: number[]; l: string; s: string[] }[] }>(`/api/puzzle/chunks?ids=${ids.join(",")}${have ? `&have=${have}` : ""}`);
+      const j = await this.getJson<{ status: PuzzleInfo["status"]; chunks: { id: number; v: number; p: number[]; l: string; s: string[] }[] }>(`/api/puzzle/chunks?ids=${ids.join(",")}${have ? `&have=${have}` : ""}${this.preview ? "&preview=1" : ""}`);
       if (this.info.status !== j.status) { this.info.status = j.status; this.emit(); }
       for (const c of j.chunks) this.apply(c);
       await Promise.all(ids.map((id) => this.ensureAtlas(id)));
@@ -216,7 +218,7 @@ export class PuzzleEngine {
     ch.loadingAtlas = true;
     const v = ch.v, snapP = ch.p.slice(), snapL = ch.l.slice();
     try {
-      const r = await fetch(`/api/puzzle/atlas/${id}?v=${v}`, { credentials: "same-origin" });
+      const r = await fetch(`/api/puzzle/atlas/${id}?v=${v}${this.preview ? "&preview=1" : ""}`, { credentials: "same-origin" });
       if (r.status === 409) { this.chunks.delete(id); return; }      // the chunk moved on: it will be asked for again
       if (!r.ok) return;
       const bm = await createImageBitmap(await r.blob());
@@ -407,6 +409,7 @@ export class PuzzleEngine {
     const i = this.info;
     if (!i) return;
     if (!this.piecesMode) { const [wx, wy] = this.toWorld(sx, sy); this.goTo(wx, wy, 60); return; }   // a tap on the overview zooms in there
+    if (this.preview) return;                                   // the finished picture is for looking at: nothing to pick
     const slot = this.slotAt(sx, sy);
     if (slot === null || this.busy) return;
     if (i.status !== "open") { this.say("info", i.status === "complete" ? "complete" : "paused"); return; }
@@ -472,11 +475,21 @@ export class PuzzleEngine {
   say(kind: ToastKind, code: string, n?: number): void { this.toast = { kind, code, n, id: ++this.toastSeq }; this.emit(); }
   clearToast(): void { this.toast = null; this.emit(); }
   cancelSelection(): void { this.selected = null; this.emit(); this.requestRender(); }
+  /** The administrator's preview of the finished picture, on or off. The server refuses anybody else (403), and the game's own state is never touched. */
+  setPreview(on: boolean): void {
+    if (on === this.preview || !this.info) return;
+    this.preview = on; this.selected = null; this.anim = null;
+    for (const c of this.chunks.values()) c.atlas?.close();
+    this.chunks.clear(); this.sprites.clear(); this.shapes.clear(); this.bitmaps.clear(); this.bitmapBytes = 0;
+    this.overview?.close(); this.overview = null; this.overviewAt = 0;
+    void this.loadOverview(); void this.tick(true);
+    this.emit(); this.requestRender();
+  }
   /** After a sign-in or any change of the account. */
   async refreshMe(): Promise<void> { try { this.me = await this.getJson<Me>("/api/puzzle/me"); this.emit(); } catch { /* keep the old one */ } }
 
   private emit(): void {
     if (this.destroyed) return;
-    this.onUi({ info: this.info, me: this.me, selected: this.selected, piecesMode: this.piecesMode, busy: this.busy, toast: this.toast, failed: this.failed, scale: this.cam.s });
+    this.onUi({ info: this.info, me: this.me, selected: this.selected, piecesMode: this.piecesMode, busy: this.busy, toast: this.toast, failed: this.failed, scale: this.cam.s, preview: this.preview });
   }
 }

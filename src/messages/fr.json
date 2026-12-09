@@ -1596,6 +1596,11 @@
       "paused": "Le puzzle est en pause : aucune pièce ne peut bouger pour le moment.",
       "complete": "L'image est terminée : plus rien à déplacer."
     },
+    "preview": {
+      "open": "Aperçu : puzzle terminé",
+      "close": "Revenir au jeu",
+      "banner": "Aperçu réservé aux administrateurs : le puzzle terminé. Rien n'est modifié, la partie continue normalement."
+    },
     "controls": {
       "zoomIn": "Zoomer",
       "zoomOut": "Dézoomer",

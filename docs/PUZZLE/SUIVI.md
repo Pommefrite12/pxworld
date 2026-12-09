@@ -18,6 +18,7 @@
 - [x] Échange atomique, état périmé sans perte de coup, verrouillage, concurrence testée
 - [x] Coup gratuit quotidien non cumulable (00:00 UTC), coups bonus (côté base)
 - [x] Fresque : le planisphère du site (vraies côtes, relief, climats, 16 symboles aux vraies coordonnées, mer travaillée, outil d'analyse des pièces faibles : 0 unie, 0 jumelle) ; migration 32 (remise à zéro du plateau pour la nouvelle taille)
+- [x] Aperçu du puzzle terminé, réservé aux administrateurs (bouton dans l'écran de jeu ; ne modifie rien)
 - [x] Formes de pièces lisses, clé secrète (une forme ne dit pas la place)
 - [x] Routes d'API, planches d'images, image d'ensemble, limites de débit
 - [x] Écran de jeu (ordinateur et téléphone), règles, classement, « Aller à… »

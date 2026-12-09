@@ -1049,6 +1049,11 @@
       "paused": "El puzle está en pausa: ninguna pieza puede moverse por ahora.",
       "complete": "La imagen está completa: no queda nada por mover."
     },
+    "preview": {
+      "open": "Vista previa: puzle terminado",
+      "close": "Volver al juego",
+      "banner": "Vista previa para administradores: el puzle terminado. No se modifica nada; la partida sigue como está."
+    },
     "controls": {
       "zoomIn": "Acercar",
       "zoomOut": "Alejar",

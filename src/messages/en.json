@@ -1596,6 +1596,11 @@
       "paused": "The puzzle is paused: no piece can move for now.",
       "complete": "The picture is complete: nothing left to move."
     },
+    "preview": {
+      "open": "Preview: finished puzzle",
+      "close": "Back to the game",
+      "banner": "Preview for administrators: the finished puzzle. Nothing is changed; the game goes on as it is."
+    },
     "controls": {
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",

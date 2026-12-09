@@ -114,7 +114,8 @@ export function PuzzleGame() {
           <div className="pointer-events-none flex flex-col items-center gap-2">
             {info.status !== "open" && <p className="card px-4 py-2 text-center text-sm text-signal" data-testid="puzzle-status">{t(`status.${info.status}`)}</p>}
             {ui.toast && <p key={ui.toast.id} role="status" className={`card px-4 py-2 text-center text-sm font-semibold ${ui.toast.kind === "error" ? "text-danger" : ui.toast.kind === "ok" ? "text-mint" : "text-ink"}`} data-testid="puzzle-toast" data-code={ui.toast.code}>{t(`toast.${ui.toast.code}`, { count: ui.toast.n ?? 0 })}</p>}
-            {!ui.toast && hint && info.status === "open" && <p className="rounded-md bg-paper/80 px-3 py-1.5 text-center text-xs text-ink-soft" data-testid="puzzle-hint">{hint}</p>}
+            {ui.preview && <p className="card px-4 py-2 text-center text-sm font-semibold text-signal-strong" data-testid="puzzle-preview-banner">{t("preview.banner")}</p>}
+            {!ui.toast && !ui.preview && hint && info.status === "open" && <p className="rounded-md bg-paper/80 px-3 py-1.5 text-center text-xs text-ink-soft" data-testid="puzzle-hint">{hint}</p>}
           </div>
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
             <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => engine.current?.zoomBy(1.5)} aria-label={t("controls.zoomIn")} data-testid="puzzle-zoom-in"><span aria-hidden className="text-lg font-bold leading-none">+</span></button>
@@ -128,6 +129,7 @@ export function PuzzleGame() {
             </select>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHow(true)} data-testid="puzzle-how-open">{t("controls.how")}</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={openBoard} aria-expanded={board !== "closed"} data-testid="puzzle-board-open">{t("controls.board")}</button>
+            {me?.staff && <button type="button" className={`btn btn-sm ${ui.preview ? "btn-primary" : "btn-ghost"}`} onClick={() => engine.current?.setPreview(!ui.preview)} aria-pressed={ui.preview} data-testid="puzzle-preview">{ui.preview ? t("preview.close") : t("preview.open")}</button>}
           </div>
           </div>
         </>

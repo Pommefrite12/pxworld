@@ -682,6 +682,8 @@ node scripts/migrate.mjs --env .env.production.local
 Attendu : la première ligne dit `aws-…pooler.supabase.com (managed, over TLS)` (pas `127.0.0.1`), puis `applying …_puzzle.sql … ok` et `applying …_puzzle_planisphere.sql … ok` (ou seulement la seconde, si la première est déjà faite). On peut relancer la commande sans risque. Si le fichier `.env.production.local` n'existe plus, recréez-le comme à l'étape 9, point 1, ou utilisez la variante `DATABASE_URL='…' node scripts/migrate.mjs` de l'étape 1F.
 3. Ouvrez `https://hieropix.com/fr/puzzle` : connectez-vous avec un compte **dont l'e-mail est vérifié**. Vous avez un coup gratuit par jour (à 00:00 UTC).
 
+**Voir le puzzle terminé (administrateurs seulement).** Sur la page du puzzle, si votre compte est administrateur (étape 5, point 4), un bouton **« Aperçu : puzzle terminé »** apparaît dans la barre du bas. Il affiche toute la fresque en couleur, avec les pièces à leur place et leurs fines lignes de découpe. **Rien n'est modifié** : la partie des joueurs continue telle quelle, et le bouton **« Revenir au jeu »** ramène au vrai plateau. Les joueurs, eux, ne voient jamais l'image terminée (ce serait la réponse du puzzle).
+
 La fresque et les règles sont décrites dans `docs/PUZZLE/CONCEPTION.md`.
 
 ## Étape 16 : brancher le nom de domaine (30 min, puis l'attente des DNS)

@@ -1,4 +1,5 @@
 import "server-only";
+import { requireStaff } from "@/lib/auth/session";
 import { query, queryOne } from "@/lib/db/pool";
 import { HttpError } from "@/lib/http/errors";
 import { chunkCount, chunkSlots, makeBoard, slotCount, type Board, type PuzzleParams } from "./config";
@@ -55,6 +56,23 @@ export async function readChunks(ids: number[]): Promise<ChunkData[]> {
     return { id: r.id, version: r.version, pieces, locked: new Uint8Array(r.locked) };
   });
 }
+
+/**
+ * The owner's preview of the FINISHED picture: every piece of the chunk at its place, computed from the permutation, never read from or written to the
+ * database (the game itself is not touched). It is the answer of the puzzle, so it is only ever served to an administrator, and never cached publicly.
+ */
+export function solvedChunk(s: PuzzleSettings, board: Board, id: number): ChunkData {
+  const slots = chunkSlots(s, id), pieces = new Uint32Array(slots.length), locked = new Uint8Array(slots.length).fill(1);
+  slots.forEach((slot, i) => { pieces[i] = slot === null ? OFF_GRID : board.pieceFor(slot); });
+  return { id, version: 0, pieces, locked };
+}
+/** Is this request for the preview (`?preview=1`)? Then the viewer must be an administrator (403 otherwise). */
+export async function previewRequested(req: Request): Promise<boolean> {
+  if (new URL(req.url).searchParams.get("preview") !== "1") return false;
+  await requireStaff("admin");
+  return true;
+}
+export const PREVIEW_CACHE = "private, no-store";
 
 /** What the browser gets for a chunk: the pieces and their shapes, in storage order (-1 and "" where the chunk sticks out of the grid). */
 export interface ChunkJson { id: number; v: number; p: number[]; l: string; s: string[] }
