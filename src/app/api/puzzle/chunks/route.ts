@@ -12,7 +12,7 @@ import { PREVIEW_CACHE, chunkJson, getBoard, getSettings, parseChunkIds, preview
 export const GET = route(async (req) => {
   await enforceRateLimit(req, LIMITS.puzzleRead);
   const url = new URL(req.url), s = await getSettings(), board = getBoard(s);
-  const ids = parseChunkIds(url.searchParams.get("ids"), s, 24);
+  const ids = parseChunkIds(url.searchParams.get("ids"), s, 40);
   const have = new Map<number, number>();
   for (const part of (url.searchParams.get("have") ?? "").split(",").filter(Boolean)) { const [a, b] = part.split(":").map(Number); if (Number.isInteger(a) && Number.isInteger(b)) have.set(a!, b!); }
   const preview = await previewRequested(req);

@@ -6,8 +6,11 @@ import { outline, type Seg } from "@/lib/puzzle/shape";
  * What the browser knows (and what it does not): for each slot it sees, the id of the piece lying there, whether it is at its place, the piece's
  * shape, and its sprite (grey, or colour for a piece at its place). It never learns where a piece belongs: the server does not send it.
  *
- * Drawing: each piece is cut ONCE, as a vector (a smooth Bézier outline, never a stair), into a small bitmap at the resolution the screen needs
- * (`lod`: a power of two ≥ device pixels per art pixel), and the frame is then a few thousand cheap blits. Far out, one overview image stands in.
+ * Drawing: a piece is cut as a vector (a smooth Bézier outline, never a stair) and painted onto the "layer" of its chunk: one canvas per chunk and
+ * per pass (loose pieces, then placed ones), at the resolution the screen needs (`lod`: a power of two near the device pixels per art pixel).
+ * A frame is then a few dozen blits whatever the number of pieces; the layers are painted a few milliseconds per frame, centre first, and only the
+ * cells that changed are painted again. Zoomed right in (few pieces on screen) the pieces are cut one by one at full sharpness instead.
+ * Far out, one overview image stands in.
  */
 export interface PlacePoint { id: string; x: number; y: number }
 export interface PuzzleInfo {
@@ -22,14 +25,29 @@ export interface UiState { info: PuzzleInfo | null; me: Me | null; selected: num
 
 interface ChunkState { id: number; v: number; p: Int32Array; l: Uint8Array; s: string[]; atlasV: number; atlas: ImageBitmap | null; loadingAtlas: boolean }
 interface Sprite { bm: ImageBitmap; idx: number; colored: boolean }
+interface Cut { cv: HTMLCanvasElement; lod: number }
+/** The picture of one chunk's loose pieces (pass 0) or placed pieces (pass 1), with a margin all round for the tabs that stick out. */
+interface Layer {
+  id: number; pass: 0 | 1; lod: number;
+  cv: HTMLCanvasElement | null; g: CanvasRenderingContext2D | null; bytes: number;
+  shown: Int32Array; col: Uint8Array; count: number;       // per cell: the piece painted there (−1: nothing), from a coloured sprite or not; how many cells hold one
+  epoch: number; dirty: number[]; di: number;              // the cells to paint again (from `di` on), found when the data was at `epoch`
+  under: Layer | null;                                     // the previous picture, shown until this one is finished
+  used: number;
+}
 interface Anim { a: number; b: number; pa: number; pb: number; t0: number; dur: number }
 
 const BG = "#190921", TABLE = "#2b1640", GOLD = "#d6ab72", CYAN = "#55c7d1";
-const MIN_PIECE_PX = 13;                 // below this many screen pixels per piece, the overview stands in for the pieces
+const MIN_PIECE_PX = 18;                 // below this many screen pixels per piece, the overview stands in for the pieces (a screen then holds at most ~3 000 pieces)
 const MAX_SCALE = 14;
 const PAD = 3;                           // art pixels around a piece's window kept for its shadow
 const CACHE_BYTES = 110 * 1024 * 1024;
 const POLL_MS = 4000;
+const BUDGET_MS = 9;                     // the most a frame spends cutting new pieces: the rest waits for the next frame, with the overview showing through
+const TICK_GAP_MS = 150;                 // at most one round of requests per this many ms while the camera moves
+const MAX_CHUNKS_PER_ROUND = 64;
+const LAYER_MAX_LOD = 4;                 // beyond this the screen holds few pieces: they are cut one by one (a layer at lod 16 would weigh 77 MB)
+const REPAINT_ALL_ABOVE = 64;            // a layer with more changed cells than this is painted again from scratch
 
 const pathCache = new Map<string, Path2D>();
 function shapePath(code: string, n: number): Path2D {
@@ -58,9 +76,21 @@ export class PuzzleEngine {
   private chunks = new Map<number, ChunkState>();
   private sprites = new Map<number, Sprite>();
   private shapes = new Map<number, string>();
-  private bitmaps = new Map<string, HTMLCanvasElement>();
+  private bitmaps = new Map<string, Cut>();       // the pieces already cut, by piece, colour and resolution (least recently used first)
   private bitmapBytes = 0;
-  private bitmapLod = 0;
+  private frameEnd = 0;                            // when the current frame must stop cutting new pieces
+  private pendingCut = false;                      // some pieces were left for the next frame
+  private tickAt = 0;
+  private tickTimer = 0;
+  private emitQueued = false;
+  private layers = new Map<string, Layer>();
+  private layerBytes = 0;
+  private dataEpoch = 1;                           // goes up whenever what the layers show may have changed
+  private hiddenKey = "";
+  private frameNo = 0;
+  private lastFrameAt = 0;
+  private continued = false;                      // the previous frame left work for this one
+  private curLod = 1;
   private cam = { x: 0, y: 0, s: 0.5 };
   private w = 0; private h = 0; private dpr = 1;
   private selected: number | null = null;
@@ -109,8 +139,9 @@ export class PuzzleEngine {
 
   destroy(): void {
     this.destroyed = true;
-    cancelAnimationFrame(this.raf); clearInterval(this.poll);
+    cancelAnimationFrame(this.raf); clearInterval(this.poll); clearTimeout(this.tickTimer);
     this.unsub.forEach((f) => f());
+    this.dropLayers();
   }
 
   setSize(w: number, h: number, dpr: number): void {
@@ -151,7 +182,13 @@ export class PuzzleEngine {
     this.cam = { x, y, s: Math.min(MAX_SCALE, Math.max(this.fitScale(), pieceSide / this.info.n)) };
     this.clampCamera(); this.afterMove();
   }
-  private afterMove(): void { this.emit(); this.requestRender(); void this.tick(); }
+  private afterMove(): void { this.emit(); this.requestRender(); this.scheduleTick(); }
+  /** While the camera moves, ask the server at most every TICK_GAP_MS (the first time at once, the last one a little later). */
+  private scheduleTick(): void {
+    const wait = TICK_GAP_MS - (performance.now() - this.tickAt);
+    if (wait <= 0) { this.tickAt = performance.now(); void this.tick(); }
+    else if (!this.tickTimer) this.tickTimer = window.setTimeout(() => { this.tickTimer = 0; this.tickAt = performance.now(); void this.tick(); }, wait);
+  }
   get piecesMode(): boolean { return !!this.info && this.cam.s * this.info.n >= MIN_PIECE_PX; }
 
   /* ---------------------------------------------------------------- the network */
@@ -172,16 +209,22 @@ export class PuzzleEngine {
     } catch { /* the overview is a courtesy */ }
   }
 
-  /** The chunks the screen shows (a ring around the view, so that a drag finds them ready). */
-  private visibleChunkIds(ring = 1): number[] {
+  /**
+   * The chunks the screen shows, `extra` chunks further out all round, the ones near the middle first. `pad` is a margin in art px
+   * (a layer reaches that far beyond its chunk).
+   */
+  private chunkRange(extra: number, pad = 0): number[] {
     const i = this.info!, per = i.chunk * i.n, across = Math.ceil(i.pw / i.chunk), down = Math.ceil(i.ph / i.chunk);
     const [x0, y0] = this.toWorld(0, 0), [x1, y1] = this.toWorld(this.w, this.h);
-    const c0 = Math.max(0, Math.floor(x0 / per) - ring + 1), c1 = Math.min(across - 1, Math.floor(x1 / per) + ring - 1);
-    const r0 = Math.max(0, Math.floor(y0 / per) - ring + 1), r1 = Math.min(down - 1, Math.floor(y1 / per) + ring - 1);
-    const ids: number[] = [];
+    const c0 = Math.max(0, Math.floor((x0 - pad) / per) - extra), c1 = Math.min(across - 1, Math.floor((x1 + pad) / per) + extra);
+    const r0 = Math.max(0, Math.floor((y0 - pad) / per) - extra), r1 = Math.min(down - 1, Math.floor((y1 + pad) / per) + extra);
+    const mx = (x0 + x1) / 2 / per - 0.5, my = (y0 + y1) / 2 / per - 0.5, ids: number[] = [];
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) ids.push(r * across + c);
-    return ids.slice(0, 24);
+    const d = (id: number) => Math.hypot((id % across) - mx, Math.floor(id / across) - my);
+    return ids.sort((a, b) => d(a) - d(b));
   }
+  /** What a round of requests asks for: the screen and one chunk all round (so that a drag finds the pieces already there), the middle first. */
+  private visibleChunkIds(): number[] { return this.chunkRange(1).slice(0, MAX_CHUNKS_PER_ROUND); }
 
   private tickBusy = false;
   /** One round: refresh the visible chunks (only the ones that changed come back), then their sprites. In the overview: the overview itself, now and then. */
@@ -208,7 +251,7 @@ export class PuzzleEngine {
   private apply(c: { id: number; v: number; p: number[]; l: string; s: string[] }): void {
     const prev = this.chunks.get(c.id);
     const st: ChunkState = { id: c.id, v: c.v, p: Int32Array.from(c.p), l: Uint8Array.from(c.l, (ch) => (ch === "1" ? 1 : 0)), s: c.s, atlasV: prev?.atlasV ?? -1, atlas: prev?.atlas ?? null, loadingAtlas: false };
-    this.chunks.set(c.id, st);
+    this.chunks.set(c.id, st); this.dataEpoch++;
     c.p.forEach((piece, i) => { if (piece >= 0 && c.s[i]) this.shapes.set(piece, c.s[i]!); });
   }
 
@@ -230,7 +273,7 @@ export class PuzzleEngine {
         const old = this.sprites.get(piece), colored = snapL[i] === 1;
         if (!old || colored || !old.colored) this.sprites.set(piece, { bm, idx: i, colored });
       });
-    } finally { const cur = this.chunks.get(id); if (cur) cur.loadingAtlas = false; this.requestRender(); }
+    } finally { const cur = this.chunks.get(id); if (cur) cur.loadingAtlas = false; this.dataEpoch++; this.requestRender(); }
   }
 
   /* ---------------------------------------------------------------- reading the board */
@@ -246,21 +289,22 @@ export class PuzzleEngine {
 
   requestRender(): void { this.dirty = true; if (!this.raf && !this.destroyed) this.raf = requestAnimationFrame(() => { this.raf = 0; this.frame(); }); }
 
-  private lod(): number { return Math.min(16, Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(1, this.cam.s * this.dpr))))); }
+  /** Bitmap pixels per art pixel: a power of two near the device pixels per art pixel, and slow to change (a layer painted again costs a second of work). */
+  private lod(): number {
+    const want = this.cam.s * this.dpr * 0.72;
+    while (this.curLod < 16 && want > this.curLod * 1.15) this.curLod *= 2;
+    while (this.curLod > 1 && want <= (this.curLod / 2) / 1.15) this.curLod /= 2;
+    return this.curLod;
+  }
 
-  /** One piece, cut along its own outline, at `lod` bitmap pixels per art pixel; with the drop shadow baked in when it is not at its place. */
-  private bitmapFor(piece: number, lod: number): HTMLCanvasElement | null {
-    const sp = this.sprites.get(piece), shape = this.shapes.get(piece);
-    if (!sp || !shape) return null;
-    const key = `${piece}:${sp.colored ? 1 : 0}`;
-    if (lod !== this.bitmapLod) { this.bitmaps.clear(); this.bitmapBytes = 0; this.bitmapLod = lod; }
-    const hit = this.bitmaps.get(key);
-    if (hit) { this.bitmaps.delete(key); this.bitmaps.set(key, hit); return hit; }
-    const i = this.info!, n = i.n, m = i.margin, win = i.sprite, side = Math.ceil((win + 2 * PAD) * lod);
-    const cv = document.createElement("canvas"); cv.width = side; cv.height = side;
-    const g = cv.getContext("2d")!, path = shapePath(shape, n);
-    g.scale(lod, lod); g.translate(PAD + m, PAD + m);
-    if (!sp.colored) { g.save(); g.shadowColor = "rgba(8,2,14,.62)"; g.shadowBlur = 2.6 * lod; g.shadowOffsetX = 1 * lod; g.shadowOffsetY = 1.4 * lod; g.fillStyle = "#222"; g.fill(path); g.restore(); }
+  /** One piece, as a vector, on a context whose origin is the piece's cell: the drop shadow when it is not at its place, the sprite, the outline. */
+  private paintPiece(g: CanvasRenderingContext2D, sp: Sprite, shape: string, lod: number): void {
+    const i = this.info!, n = i.n, m = i.margin, win = i.sprite, path = shapePath(shape, n);
+    const fine = lod >= 2;                  // small pieces (a few ten pixels) do not show the finest details: they are not painted
+    if (!sp.colored) {                      // a soft drop shadow made of two offset fills (a blur filter would cost ten times as much)
+      if (fine) { g.fillStyle = "rgba(8,2,14,.26)"; g.save(); g.translate(2, 2.6); g.fill(path); g.restore(); }
+      g.fillStyle = fine ? "rgba(8,2,14,.4)" : "rgba(8,2,14,.34)"; g.save(); g.translate(1, 1.4); g.fill(path); g.restore();
+    }
     g.save(); g.clip(path);
     g.imageSmoothingEnabled = false;
     const cols = i.chunk, ox = (sp.idx % cols) * win, oy = Math.floor(sp.idx / cols) * win;
@@ -269,16 +313,162 @@ export class PuzzleEngine {
     // the outline is a hairline of about a device pixel at the sprite's resolution; a grey piece gets a darker one and a soft highlight inside
     g.lineJoin = "round"; g.lineWidth = (sp.colored ? 1.1 : 1.6) / lod;
     g.strokeStyle = sp.colored ? "rgba(16,5,24,.22)" : "rgba(16,5,24,.8)"; g.stroke(path);
-    if (!sp.colored) { g.save(); g.clip(path); g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 3 / lod; g.translate(1 / lod, 1.5 / lod); g.stroke(path); g.restore(); }
-    this.bitmaps.set(key, cv); this.bitmapBytes += side * side * 4;
-    while (this.bitmapBytes > CACHE_BYTES && this.bitmaps.size > 1) { const [k, v] = this.bitmaps.entries().next().value as [string, HTMLCanvasElement]; this.bitmaps.delete(k); this.bitmapBytes -= v.width * v.height * 4; }
-    return cv;
+    if (!sp.colored && fine) { g.save(); g.clip(path); g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 3 / lod; g.translate(1 / lod, 1.5 / lod); g.stroke(path); g.restore(); }
   }
 
-  private drawPiece(piece: number, ax: number, ay: number, lod: number, o: { scale?: number; alpha?: number } = {}): boolean {
-    const bm = this.bitmapFor(piece, lod);
-    if (!bm) return false;
-    const i = this.info!, s = this.cam.s, k = (o.scale ?? 1), off = i.margin + PAD, side = bm.width / lod;
+  /**
+   * One piece alone, in a bitmap of its own at `lod` (used zoomed right in, and for the piece that is selected or flying).
+   * Cutting costs, so a frame only cuts for BUDGET_MS (unless `force`): past that, a copy cut at another resolution is used if there is one,
+   * and otherwise nothing is drawn (the overview shows through) and the frame asks for another one.
+   */
+  private bitmapFor(piece: number, lod: number, force = false): Cut | null {
+    const sp = this.sprites.get(piece), shape = this.shapes.get(piece);
+    if (!sp || !shape) return null;
+    const col = sp.colored ? 1 : 0, key = `${piece}:${col}:${lod}`, hit = this.bitmaps.get(key);
+    if (hit) { this.bitmaps.delete(key); this.bitmaps.set(key, hit); return hit; }
+    if (!force && performance.now() > this.frameEnd) {
+      this.pendingCut = true;
+      for (const l of [lod * 2, lod / 2, lod * 4, lod / 4]) { const other = this.bitmaps.get(`${piece}:${col}:${l}`); if (other) return other; }
+      return null;
+    }
+    const i = this.info!, side = Math.ceil((i.sprite + 2 * PAD) * lod);
+    const cv = document.createElement("canvas"); cv.width = side; cv.height = side;
+    const g = cv.getContext("2d")!;
+    g.scale(lod, lod); g.translate(PAD + i.margin, PAD + i.margin);
+    this.paintPiece(g, sp, shape, lod);
+    const made: Cut = { cv, lod };
+    this.bitmaps.set(key, made); this.bitmapBytes += side * side * 4;
+    while (this.bitmapBytes > CACHE_BYTES && this.bitmaps.size > 1) { const [k, v] = this.bitmaps.entries().next().value as [string, Cut]; this.bitmaps.delete(k); this.bitmapBytes -= v.cv.width * v.cv.height * 4; }
+    return made;
+  }
+
+  /* ---------------------------------------------------------------- the layers */
+
+  private layerMargin(): number { return this.info!.margin + PAD; }
+  private layerKey(id: number, pass: number): string { return `${id}:${pass}`; }
+  private newLayer(id: number, pass: 0 | 1, lod: number): Layer {
+    const cells = this.info!.chunk ** 2;
+    return { id, pass, lod, cv: null, g: null, bytes: 0, shown: new Int32Array(cells).fill(-1), col: new Uint8Array(cells), count: 0, epoch: 0, dirty: [], di: 0, under: null, used: this.frameNo };
+  }
+  private freeLayer(L: Layer): void {
+    if (L.cv) { L.cv.width = 0; L.cv.height = 0; this.layerBytes -= L.bytes; }
+    L.cv = null; L.g = null; L.bytes = 0;
+    if (L.under) { this.freeLayer(L.under); L.under = null; }
+  }
+  private dropLayers(): void { for (const L of this.layers.values()) this.freeLayer(L); this.layers.clear(); this.layerBytes = 0; this.dataEpoch++; }
+  private finished(L: Layer): boolean { return L.di >= L.dirty.length; }
+  /** What to blit for this layer: the new picture once it is finished, the previous one until then. */
+  private shownLayer(L: Layer): Layer { return L.under && !this.finished(L) ? L.under : L; }
+  /** A new, blank layer takes the place of this one (another resolution, or most of the cells changed); the old picture stays on screen until the new one is done. */
+  private replaceLayer(L: Layer, lod: number): Layer {
+    const keep = this.shownLayer(L), F = this.newLayer(L.id, L.pass, lod);
+    F.under = keep.count > 0 ? keep : null;
+    if (keep !== L) { L.under = null; this.freeLayer(L); }
+    else if (L.under) { const u = L.under; L.under = null; this.freeLayer(u); }
+    if (keep.count === 0 && keep !== L) this.freeLayer(keep);
+    this.layers.set(this.layerKey(L.id, L.pass), F);
+    return F;
+  }
+  /** Which piece (and which look) each cell of this layer should show now; the cells that differ from what is painted are queued. */
+  private syncLayer(L: Layer, ch: ChunkState, hidden: Set<number>): void {
+    if (L.epoch === this.dataEpoch) return;
+    const i = this.info!, k = i.chunk, across = Math.ceil(i.pw / k), col0 = (ch.id % across) * k, row0 = Math.floor(ch.id / across) * k, dirty: number[] = [];
+    for (let cell = 0; cell < k * k; cell++) {
+      const p = ch.p[cell]!;
+      let want = -1, wcol = 0;
+      if (p >= 0 && ((ch.l[cell] === 1) === (L.pass === 1)) && !hidden.has((row0 + Math.floor(cell / k)) * i.pw + col0 + (cell % k))) {
+        const sp = this.sprites.get(p);
+        if (sp && this.shapes.has(p)) { want = p; wcol = sp.colored ? 1 : 0; }
+      }
+      if (L.shown[cell] !== want || (want >= 0 && L.col[cell] !== wcol)) dirty.push(cell);
+    }
+    L.epoch = this.dataEpoch; L.dirty = dirty; L.di = 0;
+  }
+  private paintCell(L: Layer, cell: number): void {
+    const piece = L.shown[cell]!, sp = this.sprites.get(piece), shape = this.shapes.get(piece), g = L.g;
+    if (!sp || !shape || !g) return;
+    const i = this.info!, k = i.chunk, M = this.layerMargin(), lod = L.lod;
+    g.save(); g.setTransform(lod, 0, 0, lod, (M + (cell % k) * i.n) * lod, (M + Math.floor(cell / k) * i.n) * lod);
+    this.paintPiece(g, sp, shape, lod);
+    g.restore();
+  }
+  /** Paints (or paints again) one cell. A cell that held a piece is cleared together with what lies around it, and the neighbours are painted again over it. */
+  private drawCell(L: Layer, ch: ChunkState, cell: number, hidden: Set<number>): void {
+    const i = this.info!, k = i.chunk, across = Math.ceil(i.pw / k), n = i.n, M = this.layerMargin(), lod = L.lod;
+    const p = ch.p[cell]!;
+    let want = -1, wcol = 0;
+    if (p >= 0 && ((ch.l[cell] === 1) === (L.pass === 1)) && !hidden.has((Math.floor(ch.id / across) * k + Math.floor(cell / k)) * i.pw + (ch.id % across) * k + (cell % k))) {
+      const sp = this.sprites.get(p);
+      if (sp && this.shapes.has(p)) { want = p; wcol = sp.colored ? 1 : 0; }
+    }
+    const before = L.shown[cell]!;
+    if (before === want && (want < 0 || L.col[cell] === wcol)) return;
+    if (!L.cv) {
+      const side = Math.ceil((k * n + 2 * M) * lod), cv = document.createElement("canvas");
+      cv.width = side; cv.height = side; L.cv = cv; L.g = cv.getContext("2d"); L.bytes = side * side * 4; this.layerBytes += L.bytes;
+    }
+    const g = L.g!;
+    L.shown[cell] = want; L.col[cell] = wcol;
+    L.count += (want >= 0 ? 1 : 0) - (before >= 0 ? 1 : 0);
+    if (before < 0) { if (want >= 0) this.paintCell(L, cell); return; }
+    const c = cell % k, r = (cell - c) / k, x = c * n * lod, y = r * n * lod, side = (n + 2 * M) * lod;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.beginPath(); g.rect(x, y, side, side); g.clip(); g.clearRect(x, y, side, side);
+    for (let rr = Math.max(0, r - 2); rr <= Math.min(k - 1, r + 2); rr++) for (let cc = Math.max(0, c - 2); cc <= Math.min(k - 1, c + 2); cc++) {
+      const c2 = rr * k + cc;
+      if (L.shown[c2]! >= 0) this.paintCell(L, c2);
+    }
+    g.restore();
+  }
+  /** Brings the layers of one chunk up to date, as far as the frame's budget allows; false once the budget is spent. */
+  private buildChunk(id: number, lod: number, hidden: Set<number>): boolean {
+    const ch = this.chunks.get(id);
+    if (!ch) return true;
+    for (const pass of [0, 1] as const) {
+      const key = this.layerKey(id, pass);
+      let L = this.layers.get(key);
+      if (!L) { L = this.newLayer(id, pass, lod); this.layers.set(key, L); }
+      else if (L.lod !== lod) L = this.replaceLayer(L, lod);
+      L.used = this.frameNo;
+      this.syncLayer(L, ch, hidden);
+      if (L.dirty.length - L.di > REPAINT_ALL_ABOVE && L.count > 0) { L = this.replaceLayer(L, lod); L.used = this.frameNo; this.syncLayer(L, ch, hidden); }
+      while (!this.finished(L)) {
+        if (performance.now() > this.frameEnd) { this.pendingCut = true; return false; }
+        this.drawCell(L, ch, L.dirty[L.di++]!, hidden);
+      }
+      if (L.under) { const u = L.under; L.under = null; this.freeLayer(u); }
+    }
+    return true;
+  }
+  private blitLayer(id: number, pass: number): void {
+    const L = this.layers.get(this.layerKey(id, pass));
+    if (!L) return;
+    const src = this.shownLayer(L);
+    if (!src.cv || src.count === 0) return;
+    const i = this.info!, per = i.chunk * i.n, across = Math.ceil(i.pw / i.chunk), M = this.layerMargin(), s = this.cam.s;
+    const [sx, sy] = this.toScreen((id % across) * per - M, Math.floor(id / across) * per - M), side = (per + 2 * M) * s;
+    this.ctx.drawImage(src.cv, sx, sy, side, side);
+  }
+  /** Keeps the layers within the memory budget, dropping the ones that were drawn longest ago. */
+  private trimLayers(): void {
+    if (this.layerBytes <= CACHE_BYTES) return;
+    const old = [...this.layers.entries()].filter(([, L]) => L.used < this.frameNo).sort((x, y) => x[1].used - y[1].used);
+    for (const [key, L] of old) { if (this.layerBytes <= CACHE_BYTES * 0.8) break; this.freeLayer(L); this.layers.delete(key); }
+  }
+  /** The slots whose piece is shown on its own (flying or lifted), so not on a layer. */
+  private hiddenSlots(): Set<number> {
+    const h = new Set<number>();
+    if (this.anim) { h.add(this.anim.a); h.add(this.anim.b); }
+    if (this.selected !== null) h.add(this.selected);
+    const key = [...h].join(",");
+    if (key !== this.hiddenKey) { this.hiddenKey = key; this.dataEpoch++; }
+    return h;
+  }
+
+  private drawPiece(piece: number, ax: number, ay: number, lod: number, o: { scale?: number; alpha?: number; force?: boolean } = {}): boolean {
+    const cut = this.bitmapFor(piece, lod, o.force);
+    if (!cut) return false;
+    const bm = cut.cv, i = this.info!, s = this.cam.s, k = (o.scale ?? 1), off = i.margin + PAD, side = bm.width / cut.lod;
     const [sx, sy] = this.toScreen(ax - off, ay - off), g = this.ctx;
     if (k !== 1 || o.alpha !== undefined) {
       const cx = sx + (off + i.n / 2) * s, cy = sy + (off + i.n / 2) * s;
@@ -313,15 +503,34 @@ export class PuzzleEngine {
     if (this.piecesMode) {
       const lod = this.lod(), [wx0, wy0] = this.toWorld(0, 0), [wx1, wy1] = this.toWorld(this.w, this.h);
       const c0 = Math.max(0, Math.floor(wx0 / n) - 1), c1 = Math.min(i.pw - 1, Math.floor(wx1 / n) + 1), r0 = Math.max(0, Math.floor(wy0 / n) - 1), r1 = Math.min(i.ph - 1, Math.floor(wy1 / n) + 1);
-      const skip = new Set<number>(); if (this.anim) { skip.add(this.anim.a); skip.add(this.anim.b); }
+      const hidden = this.hiddenSlots();
+      // the budget counts script time only: if frames follow each other slowly anyway (a weak machine), the next ones cut less
+      const gap = this.continued ? now - this.lastFrameAt : 0;
+      this.frameEnd = now + (gap > 45 ? 3 : gap > 28 ? 5.5 : BUDGET_MS); this.pendingCut = false; this.frameNo++;
       g.imageSmoothingEnabled = true;
-      for (let pass = 0; pass < 2; pass++) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-        const slot = r * i.pw + c;
-        if (skip.has(slot) || slot === this.selected) continue;
-        const piece = this.pieceAt(slot), locked = this.lockedAt(slot);
-        if (piece < 0 || locked !== (pass === 1)) continue;
-        if (!this.drawPiece(piece, c * n, r * n, lod)) { const [px, py] = this.toScreen(c * n, r * n); g.fillStyle = locked ? "#46305f" : "#3a2a50"; g.fillRect(px + 1, py + 1, n * s - 2, n * s - 2); }
+      if (lod <= LAYER_MAX_LOD) {
+        // the layers: brought up to date within the budget (the screen first, the middle first, then one chunk all round), then a few dozen blits
+        const view = this.chunkRange(0, this.layerMargin());
+        const around = gap > 28 ? [] : this.chunkRange(1, this.layerMargin()).filter((id) => !view.includes(id));   // the ring only when frames are keeping up
+        for (const id of [...view, ...around]) if (!this.buildChunk(id, lod, hidden)) break;
+        for (const pass of [0, 1]) for (const id of view) this.blitLayer(id, pass);
+        this.trimLayers();
+      } else {
+        // zoomed right in: a few hundred pieces at most, each in a bitmap of its own; the loose ones first, the placed ones (which cover the seams) after.
+        // A piece that cannot be cut within this frame's budget is left to the overview below, and the next frame takes it.
+        const placed: number[] = [];
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+          const slot = r * i.pw + c;
+          if (hidden.has(slot)) continue;
+          const piece = this.pieceAt(slot);
+          if (piece < 0) continue;
+          if (this.lockedAt(slot)) { placed.push(slot); continue; }
+          this.drawPiece(piece, c * n, r * n, lod);
+        }
+        for (const slot of placed) this.drawPiece(this.pieceAt(slot), (slot % i.pw) * n, Math.floor(slot / i.pw) * n, lod);
       }
+      if (this.pendingCut) moving = true;
+      this.continued = moving; this.lastFrameAt = now;
       // flashes on the pieces that have just found their place
       for (const [slot, t0] of this.flashes) {
         const age = Math.max(0, (now - t0) / 900);
@@ -334,8 +543,8 @@ export class PuzzleEngine {
         const a = this.anim, t = Math.min(1, (now - a.t0) / a.dur), e = ease(t);
         const pos = (slot: number): [number, number] => [(slot % i.pw) * n, Math.floor(slot / i.pw) * n];
         const [ax, ay] = pos(a.a), [bx, by] = pos(a.b), lift = 1 + 0.08 * Math.sin(Math.PI * t);
-        this.drawPiece(a.pb, bx + (ax - bx) * e, by + (ay - by) * e, lod, { scale: lift });   // the piece now in slot a came from slot b
-        this.drawPiece(a.pa, ax + (bx - ax) * e, ay + (by - ay) * e, lod, { scale: lift });
+        this.drawPiece(a.pb, bx + (ax - bx) * e, by + (ay - by) * e, lod, { scale: lift, force: true });   // the piece now in slot a came from slot b
+        this.drawPiece(a.pa, ax + (bx - ax) * e, ay + (by - ay) * e, lod, { scale: lift, force: true });
         if (t >= 1) this.anim = null; else moving = true;
       }
       // the selected piece: lifted, with a gold ring
@@ -343,13 +552,14 @@ export class PuzzleEngine {
         const sel = this.selected, piece = this.pieceAt(sel);
         if (piece >= 0) {
           const bob = 1.05 + 0.015 * Math.sin(now / 220);
-          this.drawPiece(piece, (sel % i.pw) * n, Math.floor(sel / i.pw) * n, lod, { scale: bob });
+          this.drawPiece(piece, (sel % i.pw) * n, Math.floor(sel / i.pw) * n, lod, { scale: bob, force: true });
           this.ring(sel, { color: GOLD, width: 3, glow: "rgba(214,171,114,.85)" });
           moving = true;
         }
       } else if (this.hover !== null && !this.lockedAt(this.hover) && this.pieceAt(this.hover) >= 0) this.ring(this.hover, { color: "rgba(241,232,223,.85)", width: 2, dash: [6, 4] });
       if (this.selected !== null && this.hover !== null && this.hover !== this.selected && !this.lockedAt(this.hover)) this.ring(this.hover, { color: CYAN, width: 3, glow: "rgba(85,199,209,.7)" });
     }
+    if (!this.piecesMode) this.continued = false;
     this.dirty = false;
     if (moving) this.requestRender();
   }
@@ -373,7 +583,7 @@ export class PuzzleEngine {
         this.zoomBy((this.pinch.s * d / this.pinch.d) / this.cam.s, mx, my);
       } else if (this.drag && this.pointers.size === 1) {
         const dx = x - this.drag.x, dy = y - this.drag.y; this.drag.moved = Math.max(this.drag.moved, Math.hypot(dx, dy));
-        if (this.drag.moved > 6) { this.cam.x = this.drag.cx - dx / this.cam.s; this.cam.y = this.drag.cy - dy / this.cam.s; this.clampCamera(); this.requestRender(); }
+        if (this.drag.moved > 6) { this.cam.x = this.drag.cx - dx / this.cam.s; this.cam.y = this.drag.cy - dy / this.cam.s; this.clampCamera(); this.requestRender(); this.scheduleTick(); }
       }
       if (e.pointerType === "mouse" && this.piecesMode && !this.drag?.moved) { const h = this.slotAt(x, y); if (h !== this.hover) { this.hover = h; this.requestRender(); } }
     });
@@ -461,7 +671,7 @@ export class PuzzleEngine {
     const { ch, idx } = this.locate(slot);
     if (!ch || ch.id !== chunkId) return;
     if (ch.v + 1 !== version && ch.v !== version) { this.chunks.delete(chunkId); return; }
-    ch.p[idx] = piece; ch.l[idx] = locked ? 1 : ch.l[idx]!; ch.v = version;
+    ch.p[idx] = piece; ch.l[idx] = locked ? 1 : ch.l[idx]!; ch.v = version; this.dataEpoch++;
   }
 
   /** Where a slot's centre is on the canvas (CSS px), and what the engine knows of it: for the end-to-end tests and nothing else. */
@@ -480,7 +690,7 @@ export class PuzzleEngine {
     if (on === this.preview || !this.info) return;
     this.preview = on; this.selected = null; this.anim = null;
     for (const c of this.chunks.values()) c.atlas?.close();
-    this.chunks.clear(); this.sprites.clear(); this.shapes.clear(); this.bitmaps.clear(); this.bitmapBytes = 0;
+    this.chunks.clear(); this.sprites.clear(); this.shapes.clear(); this.bitmaps.clear(); this.bitmapBytes = 0; this.dropLayers();
     this.overview?.close(); this.overview = null; this.overviewAt = 0;
     void this.loadOverview(); void this.tick(true);
     this.emit(); this.requestRender();
@@ -488,7 +698,13 @@ export class PuzzleEngine {
   /** After a sign-in or any change of the account. */
   async refreshMe(): Promise<void> { try { this.me = await this.getJson<Me>("/api/puzzle/me"); this.emit(); } catch { /* keep the old one */ } }
 
+  /** Tells the page what changed, at most once per screen refresh (a drag or a pinch moves the camera far more often than the page can use). */
   private emit(): void {
+    if (this.destroyed || this.emitQueued) return;
+    this.emitQueued = true;
+    requestAnimationFrame(() => { this.emitQueued = false; this.emitNow(); });
+  }
+  private emitNow(): void {
     if (this.destroyed) return;
     this.onUi({ info: this.info, me: this.me, selected: this.selected, piecesMode: this.piecesMode, busy: this.busy, toast: this.toast, failed: this.failed, scale: this.cam.s, preview: this.preview });
   }

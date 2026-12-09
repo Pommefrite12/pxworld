@@ -19,6 +19,7 @@
 - [x] Coup gratuit quotidien non cumulable (00:00 UTC), coups bonus (côté base)
 - [x] Fresque : le planisphère du site (vraies côtes, relief, climats, 16 symboles aux vraies coordonnées, mer travaillée, outil d'analyse des pièces faibles : 0 unie, 0 jumelle) ; migration 32 (remise à zéro du plateau pour la nouvelle taille)
 - [x] Aperçu du puzzle terminé, réservé aux administrateurs (bouton dans l'écran de jeu ; ne modifie rien)
+- [x] Navigation fluide : les pièces sont peintes par blocs de 16×16 (une image par bloc, quelques millisecondes par image, le centre d'abord), au lieu d'une image par pièce. Mesuré sur un navigateur de test sans carte graphique : glisser de 360 px passe de 3,7 s à 1,0 s, la première image du zoom de 1,2 s à 0,05 s. À refaire sur de vrais téléphones (phase 3)
 - [x] Formes de pièces lisses, clé secrète (une forme ne dit pas la place)
 - [x] Routes d'API, planches d'images, image d'ensemble, limites de débit
 - [x] Écran de jeu (ordinateur et téléphone), règles, classement, « Aller à… »

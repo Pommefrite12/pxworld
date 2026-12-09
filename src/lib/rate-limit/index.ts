@@ -58,7 +58,7 @@ export const LIMITS = {
   drawWrite: { name: "draw-write", windowSeconds: 60, max: 120 },
   drawWriteLink: { name: "draw-write-link", windowSeconds: 60, max: 6000 },
   /** The planetary puzzle: reading the board (pieces of a few chunks, polled every few seconds), cutting the sprites (costly, so a limit of its own), and swapping (one move a second is a lot for a person). */
-  puzzleRead: { name: "puzzle-read", windowSeconds: 60, max: 600 },
-  puzzleAtlas: { name: "puzzle-atlas", windowSeconds: 60, max: 240 },
+  puzzleRead: { name: "puzzle-read", windowSeconds: 60, max: 1200 },
+  puzzleAtlas: { name: "puzzle-atlas", windowSeconds: 60, max: 600 },
   puzzleSwap: { name: "puzzle-swap", windowSeconds: 60, max: 60 },
 } satisfies Record<string, Limit>;
